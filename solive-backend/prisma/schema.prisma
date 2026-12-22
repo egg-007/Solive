@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  CONDUCTEUR
+  CHEF_CHANTIER
+}
+
+enum ChantierStatus {
+  PLANIFIE
+  EN_COURS
+  SUSPENDU
+  TERMINE
+}
+
+enum IncidentSeverity {
+  FAIBLE
+  MOYENNE
+  CRITIQUE
+}
+
+enum IncidentStatus {
+  OUVERTE
+  EN_CORRECTION
+  CLOTUREE
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         Role
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  assignedChantiers Chantier[]          @relation("AssignedChef")
+  createdChantiers  Chantier[]          @relation("CreatedBy")
+  rapports          RapportJournalier[]
+  declaredIncidents NonConformite[]     @relation("DeclaredBy")
+  closedIncidents   NonConformite[]     @relation("ClosedBy")
+}
+
+model Chantier {
+  id          String         @id @default(uuid())
+  name        String
+  city        String
+  address     String?
+  status      ChantierStatus @default(PLANIFIE)
+  startDate   DateTime
+  endDate     DateTime?
+  chefId      String?
+  chef        User?          @relation("AssignedChef", fields: [chefId], references: [id])
+  createdById String
+  createdBy   User           @relation("CreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  lots      LotTechnique[]
+  rapports  RapportJournalier[]
+  incidents NonConformite[]
+}
+
+model LotTechnique {
+  id          String   @id @default(uuid())
+  chantierId  String
+  chantier    Chantier @relation(fields: [chantierId], references: [id], onDelete: Cascade)
+  name        String
+  budgetPrevu Float    @default(0)
+  progress    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model RapportJournalier {
+  id               String   @id @default(uuid())
+  chantierId       String
+  chantier         Chantier @relation(fields: [chantierId], references: [id], onDelete: Cascade)
+  authorId         String
+  author           User     @relation(fields: [authorId], references: [id])
+  date             DateTime
+  weather          String
+  workforce        Int
+  progressObserved Int
+  comment          String
+  createdAt        DateTime @default(now())
+}
+
+model NonConformite {
+  id             String           @id @default(uuid())
+  chantierId     String
+  chantier       Chantier         @relation(fields: [chantierId], references: [id], onDelete: Cascade)
+  declaredById   String
+  declaredBy     User             @relation("DeclaredBy", fields: [declaredById], references: [id])
+  title          String
+  description    String
+  severity       IncidentSeverity
+  status         IncidentStatus   @default(OUVERTE)
+  closingComment String?
+  closedById     String?
+  closedBy       User?            @relation("ClosedBy", fields: [closedById], references: [id])
+  closedAt       DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+}
